@@ -47,7 +47,7 @@ def query_species(species_name: str, n=10):
 
 @mcp.tool()
 def QuerySpeciesTraits(
-    species_name: str, n: int = 10
+    species_name: str, max_traits: int = 10
 ) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
     """
     Tool to query plant traits from the Senckenberg WoPo SPARQL endpoint.
@@ -57,17 +57,20 @@ def QuerySpeciesTraits(
     not need to be a full Latin binomial. You may provide:
 
     - a complete species name (e.g., "Quercus robur")
-    - only a genus name (e.g., "Quercus")
     - a substring or stub of a name (e.g., "clerod", "robu")
 
     Any taxon whose label contains the given text will be returned.
     If none are returned you may try again with a likely valid stub of the provided species name.
 
+    Infer the correct latin species names from the user query to make it most relevant for the user.
+    Correct typos!
+    Specifiy the number of traits to return (n).
+
     Arguments:
         species_name (str):
             Text to search for within species labels. This can be a full species
             name, a genus name, or a partial string.
-        n (int):
+        max_traits (int):
             Number of traits to return. Default 10.
 
     Returns:
@@ -75,7 +78,7 @@ def QuerySpeciesTraits(
             Query results in JSON format as returned by the SPARQL endpoint.
     """
 
-    return query_species(species_name, n)
+    return query_species(species_name, max_traits)
 
 
 if __name__ == "__main__":
