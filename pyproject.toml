@@ -7,11 +7,18 @@ authors = [
     { name = "Lena Perzlmaier", email = "lena.perzlmaier@senckenberg.de" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "mcp[cli]>=1.23.1",
+    "ruff>=0.14.7",
+    "sparqlwrapper>=2.0.0",
+]
 
 [project.scripts]
-mcp-sgn-semantics = "mcp_sgn_semantics:main"
+mcp-sgn-semantics = "mcp_sgn_semantics.server:main"
 
-[build-system]
+[build-system]  
 requires = ["uv_build>=0.9.15,<0.10.0"]
 build-backend = "uv_build"
+
+[tool.uv]
+package = true
