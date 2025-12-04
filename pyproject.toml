@@ -1,0 +1,17 @@
+[project]
+name = "mcp-sgn-semantics"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Lena Perzlmaier", email = "lena.perzlmaier@senckenberg.de" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+mcp-sgn-semantics = "mcp_sgn_semantics:main"
+
+[build-system]
+requires = ["uv_build>=0.9.15,<0.10.0"]
+build-backend = "uv_build"
