@@ -44,29 +44,46 @@ def query_species(species_name: str, n=10):
     species_traits = query_sparql(species_query, sparql_url)
     return species_traits
 
-def query_traits(trait_label: str, n=10):   
-    trait_label_query = f"""
-        
+
+def build_trait_query(trait_label_list, n=20):
+    # Build repeated FILTER + triple patterns
+    trait_blocks = []
+    for i, trait in enumerate(trait_label_list):
+        trait_lower = trait.lower()
+        block = f"""
+            # Trait {i + 1}
+            ?taxon_uri RO:0002200 ?trait{i} .
+            ?trait{i} rdfs:label ?label{i} .
+            FILTER(CONTAINS(LCASE(STR(?label{i})), "{trait_lower}"))
+        """
+        trait_blocks.append(block)
+
+    trait_block_str = "\n".join(trait_blocks)
+
+    query = f"""
         PREFIX FLOPO: <http://purl.obolibrary.org/obo/FLOPO_>
         PREFIX RO: <http://purl.obolibrary.org/obo/RO_>
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-        SELECT DISTINCT ?species_name ?taxon_uri ?trait_label
-
+        SELECT DISTINCT ?species_name ?taxon_uri
         WHERE {{
-        GRAPH <http://semantics.senckenberg.de/wopo> {{
-            ?FLOPO_term rdfs:label ?trait_label .
-            FILTER (CONTAINS(LCASE(STR(?trait_label)), "{trait_label.lower()}"))
-            ?taxon_uri RO:0002200 ?FLOPO_term .
+          GRAPH <http://semantics.senckenberg.de/wopo> {{
             ?taxon_uri rdfs:label ?species_name .
-        }}
+
+            {trait_block_str}
+          }}
         }}
         LIMIT {n}
     """
+
+    return query
+
+
+def query_traits(trait_label_list: list[str], n=10):
+    trait_label_query = build_trait_query(trait_label_list, n)
     sparql_url = config.base_url
     result = query_sparql(trait_label_query, sparql_url)
     return result
-
 
 
 @mcp.tool()
@@ -104,37 +121,65 @@ def listTraitsOfSpecies(
 
     return query_species(species_name, max_traits)
 
+
 @mcp.tool()
-def listSpeciesWithTrait(trait_label: str, max_species:int = 10):
+def listSpeciesWithTrait(trait_label_list: list[str], max_species: int = 10):
     """
-    Capability: Generates SPARQL queries for the Senckenberg FLOPO knowledge base
+    Capability:
+        Query the Senckenberg FLOPO knowledge base for species that have ALL traits
+        specified in trait_label_list.
 
-    Arguments:
-        taxon_label (str):
-            Text to search for species having a particular trait. Transform trait input in three steps:
-            1. Input Handling (Natural Language Query - NLQ): When the user asks for a trait based on a descriptive phrase (e.g., "white flowers," "green leaves," "round fruits"), the system must identify the Structure (Noun) and the Quality (Adjective).                                                                       
+    Input:
+        trait_label_list (list[str]):
+            A list of canonical FLOPO trait labels.
 
-            2. Internal Transformation (Canonicalization): The system must transform the NLQ phrase into the canonical data format used in the rdfs:label of the FLOPO terms.                                                
-                                                                                                                    
-                Transformation: [Quality] [Structure] (from NLQ) → [Singular Structure] [Quality] (for data).                                                                                                              
-                Example: "white flowers" → "flower white"                                                                                                                   
-                Example: "green leaves" → "leaf green"    
+            Each item in the list must be a FLOPO-style "[structure] [quality]" label.
+            Example: "leaf ovate", "flower white", "fruit round".
 
-           3. Query Construction: The transformed literal is used to call the QueryTraitsSpecies function.
+            NOTE:
+                The user may provide natural-language descriptions (NLQ) such as
+                "white flowers" or "round fruits". Before calling this tool, another
+                process must convert them into canonical FLOPO format.
 
-        n (int):
-            Number of traits to return. Default 10.
+                Canonicalization rule:
+                    NLQ form:      "[quality] [structure]" (plural allowed)
+                    FLOPO format:  "[singular structure] [quality]"
+
+                Examples:
+                    "white flowers"  → "flower white"
+                    "green leaves"   → "leaf green"
+                    "round fruits"   → "fruit round"
+
+            This tool assumes trait_label_list already contains the canonicalized labels.
+
+        max_species (int):
+            Maximum number of species to return. Default = 10.
+
+    Behavior:
+        The tool constructs a SPARQL query that requires the species to match
+        ALL trait labels in trait_label_list (logical AND). For each trait,
+        the query adds:
+            - A triple connecting the taxon to a FLOPO term.
+            - A FILTER checking the FLOPO label contains the canonical text.
 
     Returns:
         dict:
-            Query results in JSON format as returned by the SPARQL endpoint.
+            A JSON-serializable dictionary containing the SPARQL endpoint results.
 
+    Example:
+        Input:
+            trait_label_list = ["leaf ovate", "stem glabrous"]
+            max_species = 5
 
-    Service Goal: Translate user requests for [Quality] [Structure] into the required "[Structure] [Quality]" literal for accurate filtering of FLOPO terms.
+        Meaning:
+            Return species that have BOTH:
+                - an ovate leaf trait
+                - a glabrous (hairless) stem trait
+
+        The generated SPARQL requires the species to match both traits simultaneously.
     """
 
-    return query_traits(trait_label, max_species)
-
+    return query_traits(trait_label_list, max_species)
 
 
 if __name__ == "__main__":
