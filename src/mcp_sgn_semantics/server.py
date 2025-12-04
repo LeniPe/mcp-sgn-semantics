@@ -44,9 +44,33 @@ def query_species(species_name: str, n=10):
     species_traits = query_sparql(species_query, sparql_url)
     return species_traits
 
+def query_traits(trait_label: str, n=10):   
+    trait_label_query = f"""
+        
+        PREFIX FLOPO: <http://purl.obolibrary.org/obo/FLOPO_>
+        PREFIX RO: <http://purl.obolibrary.org/obo/RO_>
+        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+        SELECT DISTINCT ?species_name ?taxon_uri ?trait_label
+
+        WHERE {{
+        GRAPH <http://semantics.senckenberg.de/wopo> {{
+            ?FLOPO_term rdfs:label ?trait_label .
+            FILTER (CONTAINS(LCASE(STR(?trait_label)), "{trait_label.lower()}"))
+            ?taxon_uri RO:0002200 ?FLOPO_term .
+            ?taxon_uri rdfs:label ?species_name .
+        }}
+        }}
+        LIMIT {n}
+    """
+    sparql_url = config.base_url
+    result = query_sparql(trait_label_query, sparql_url)
+    return result
+
+
 
 @mcp.tool()
-def QuerySpeciesTraits(
+def listTraitsOfSpecies(
     species_name: str, max_traits: int = 10
 ) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
     """
@@ -79,6 +103,38 @@ def QuerySpeciesTraits(
     """
 
     return query_species(species_name, max_traits)
+
+@mcp.tool()
+def listSpeciesWithTrait(trait_label: str, max_species:int = 10):
+    """
+    Capability: Generates SPARQL queries for the Senckenberg FLOPO knowledge base
+
+    Arguments:
+        taxon_label (str):
+            Text to search for species having a particular trait. Transform trait input in three steps:
+            1. Input Handling (Natural Language Query - NLQ): When the user asks for a trait based on a descriptive phrase (e.g., "white flowers," "green leaves," "round fruits"), the system must identify the Structure (Noun) and the Quality (Adjective).                                                                       
+
+            2. Internal Transformation (Canonicalization): The system must transform the NLQ phrase into the canonical data format used in the rdfs:label of the FLOPO terms.                                                
+                                                                                                                    
+                Transformation: [Quality] [Structure] (from NLQ) → [Singular Structure] [Quality] (for data).                                                                                                              
+                Example: "white flowers" → "flower white"                                                                                                                   
+                Example: "green leaves" → "leaf green"    
+
+           3. Query Construction: The transformed literal is used to call the QueryTraitsSpecies function.
+
+        n (int):
+            Number of traits to return. Default 10.
+
+    Returns:
+        dict:
+            Query results in JSON format as returned by the SPARQL endpoint.
+
+
+    Service Goal: Translate user requests for [Quality] [Structure] into the required "[Structure] [Quality]" literal for accurate filtering of FLOPO terms.
+    """
+
+    return query_traits(trait_label, max_species)
+
 
 
 if __name__ == "__main__":
